@@ -10,7 +10,7 @@ let auth=null, USERS=[], unMe=null, busy=false;
 const PW_MIN=8;
 const newPassword=()=>{ const A="abcdefghijkmnpqrstuvwxyz23456789"; return [0,1,2].map(()=>[...Array(4)].map(()=>A[rnd(0,A.length)]).join("")).join("-"); };
 
-function authScreen(html){ document.body.classList.add("locked"); closeModal(); $("#auth").innerHTML=`<form class="abox" autocomplete="on"><h1>Edytor przesyłek WZ</h1>${html}<div class="aerr" id="aErr"></div></form>`; const i=$("#auth input"); if(i) i.focus(); }
+function authScreen(html){ document.body.classList.add("locked"); closeModal(); $("#auth").innerHTML=`<form class="abox" autocomplete="on"><div class="amark">${brandMark()}</div><h1>Edytor przesyłek WZ</h1>${html}<div class="aerr" id="aErr"></div></form>`; const i=$("#auth input"); if(i) i.focus(); }
 const authErr=m=>{ const e=$("#aErr"); if(e) e.textContent=m||""; };
 function onAuthSubmit(fn){ const f=$("#auth form"); f.onsubmit=async e=>{ e.preventDefault(); if(busy) return; busy=true; authErr(""); const b=f.querySelector(".btn.pri"); b.disabled=true;
   try{ await fn(f.elements); }catch(x){ console.error(x); authErr(errText(x)); } busy=false; b.disabled=false; }; }

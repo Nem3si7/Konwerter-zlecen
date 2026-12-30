@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0c1016">
 <meta name="robots" content="noindex">
 <title>Edytor przesyłek WZ</title>
 <link rel="stylesheet" href="style.css">
@@ -11,7 +12,7 @@
 <div id="auth"></div>
 <div id="app">
 <header>
-  <h1>Edytor przesyłek WZ</h1>
+  <h1><span id="brand"></span>Edytor WZ</h1>
   <nav class="tabs">
     <button class="tab on" data-tab="ships">Przesyłki<span class="cnt" id="cS">0</span></button>
     <button class="tab" data-tab="senders">Nadawcy<span class="cnt" id="cN">0</span></button>
@@ -110,13 +111,13 @@
 <datalist id="dlSposob"><option>TMS</option><option>OW</option><option>OWB</option><option>INNA SPEDYCJA</option></datalist>
 <datalist id="dlPrio"><option>Normalny</option><option>Wysoki</option><option>Pilny</option></datalist>
 <datalist id="dlKraj"><option>PL</option><option>CZ</option><option>DE</option><option>SK</option><option>LT</option></datalist>
-<datalist id="dlTyp"></datalist>
 <datalist id="dlKontr"></datalist>
 <datalist id="dlUn"></datalist>
 
 <script src="config.js"></script>
 <script src="vendor/firebase.js"></script>
 <script src="vendor/xlsx.full.min.js"></script>
+<script src="js/pallets.js"></script>
 <script src="js/app.js"></script>
 <script src="js/cloud.js"></script>
 <script src="js/history.js"></script>

@@ -46,6 +46,8 @@ Te wartości nie są hasłem i mogą być publiczne. Danych pilnują konta i reg
 | `config.js` | dane połączenia z Firebase |
 | `firestore.rules` | reguły dostępu – po zmianie trzeba je ponownie opublikować w konsoli |
 | `js/app.js` | przesyłki, nadawcy, odbiorcy, rozpoznawanie maili, zapis `.xls` |
+| `js/pallets.js` | rysunki nośników i wybór typu |
+| `fonts/` | krój pisma Barlow (licencja OFL) |
 | `js/cloud.js` | zapis do bazy, scalanie zmian, eksport |
 | `js/account.js`, `js/history.js` | konta i przenoszenie danych, historia i archiwum |
 | `tests/`, `.github/` | automatyczny test reguł (zakładka **Actions**) |

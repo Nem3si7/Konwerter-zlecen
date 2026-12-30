@@ -139,7 +139,7 @@ function senderPickHtml(s){
     <select data-sender>${opts}</select>${card}</div>`;
 }
 function nwRow(n,i){
-  return `<tr data-row="${n.k}"><td class="ix">${i+1}</td>`+NW_SHOW.map(([f,l,w,isn,ro])=>`<td${ro?' class="code"':''}><input data-nw="${f}" value="${esc(f==="waga"?nwWaga(n):n[f])}" style="min-width:${w}px"${isn?' class="num-in" inputmode="decimal"':''}${f==="typ"?' list="dlTyp"':''}${ro?' readonly tabindex="-1"':''}></td>`).join("")+
+  return `<tr data-row="${n.k}"><td class="ix">${i+1}</td>`+NW_SHOW.map(([f,l,w,isn,ro])=>`<td${ro?' class="code"':f==="typ"?' class="typ"':''}>${f==="typ"?`<button type="button" class="pmini" data-pmini tabindex="-1" title="Wybierz typ nośnika">${palletSvg(n.typ,n.dl,n.sz,n.wys,"mini")}</button>`:""}<input data-nw="${f}" value="${esc(f==="waga"?nwWaga(n):n[f])}" style="min-width:${w}px"${isn?' class="num-in" inputmode="decimal"':''}${f==="typ"?' data-typ role="combobox" aria-expanded="false" aria-controls="ppick" autocomplete="off"':''}${ro?' readonly tabindex="-1"':''}></td>`).join("")+
    `<td class="a"><button class="btn icon" data-act="nwDup" title="Duplikuj (nowe numery)">⧉</button> <button class="btn icon del" data-act="nwDel" title="Usuń">✕</button></td></tr>`;
 }
 function adrRow(a,i){
@@ -173,15 +173,15 @@ function shipHtml(s,i){
       ${senderPickHtml(s)}
       ${partyHtml(s,"p2","Poz. 2 – Odbiorca")}
     </div>
-    <details ${s.showPayer?'open':''} data-payer><summary class="note" style="cursor:pointer">Poz. 1 i 4 – zleceniodawca / płatnik: <b>${esc(s.p1.nazwa||"—")}</b> (kliknij, żeby zmienić tylko dla tej przesyłki)</summary>
+    <details class="payer" ${s.showPayer?'open':''} data-payer><summary class="note" style="cursor:pointer">Poz. 1 i 4 – zleceniodawca / płatnik: <b>${esc(s.p1.nazwa||"—")}</b> (kliknij, żeby zmienić tylko dla tej przesyłki)</summary>
       <div class="two" style="margin-top:8px">${partyHtml(s,"p1","Poz. 1 – Zleceniodawca")}${partyHtml(s,"p4","Poz. 4 – Płatnik")}</div>
     </details>
     <div class="sec"><h3>Poz. 5 – Nośniki<span class="acts"><button class="btn sm" data-act="nwAdd">+ Nośnik</button><button class="btn sm" data-act="nwAddN">+ Kilka takich samych…</button></span></h3>
-      <div class="tw"><table><thead><tr><th>#</th>${NW_SHOW.map(x=>`<th>${x[1]}</th>`).join("")}<th></th></tr></thead>
+      <div class="nwwrap"><div class="tw"><table><thead><tr><th>#</th>${NW_SHOW.map(x=>`<th>${x[1]}</th>`).join("")}<th></th></tr></thead>
       <tbody>${s.nw.map(nwRow).join("")}</tbody>
-      <tfoot><tr><td colspan="${NW_SHOW.length+2}" data-tot>${totText(s,t)}</td></tr></tfoot></table></div>
+      <tfoot><tr><td colspan="${NW_SHOW.length+2}" data-tot>${totText(s,t)}</td></tr></tfoot></table></div><div class="pstage" data-pstage>${palStage(s)}</div></div>
     </div>
-    <div class="sec adr"><h3>Poz. 6 – Towary ADR <span style="text-transform:none;letter-spacing:0;font-weight:400">(opcjonalnie)</span><span class="acts"><button class="btn sm" data-act="adrAdd">+ Pozycja ADR</button></span></h3>
+    <div class="sec adr"><h3>Poz. 6 – Towary ADR <span class="opt">(opcjonalnie)</span><span class="acts"><button class="btn sm" data-act="adrAdd">+ Pozycja ADR</button></span></h3>
       ${s.adr.length?`<div class="tw"><table><thead><tr><th>#</th>${ADR_SHOW.map(x=>`<th>${x[1]}</th>`).join("")}<th></th></tr></thead><tbody>${s.adr.map(adrRow).join("")}</tbody></table></div><div class="note" style="margin-top:4px">Wpisz numer UN – znane pozycje uzupełnią się same.</div>`:''}
     </div>
   </div></section>`;
@@ -755,7 +755,7 @@ function pastePreviewHtml(R){
      <div class="f w2"><label>Nadawca (klient)</label><select data-pr="senderK">${sOpts}</select></div>
      <div class="f w4"><label>Uwagi</label><input data-pr="uwagi" value="${esc(R.uwagi)}"></div></div>
     <div class="sec" style="margin-top:10px"><h3>Nośniki (${R.nw.length})${R.adr.length?` · <span style="color:var(--adr)">ADR: ${R.adr.map(a=>esc(a.un)).join(", ")}</span>`:""}</h3>
-    ${R.nw.length?`<div class="tw"><table><thead><tr><th>#</th><th>Typ</th><th>Waga (kg)</th><th>Dł.</th><th>Szer.</th><th>Wys.</th></tr></thead><tbody>${R.nw.map((n,i)=>`<tr data-pn="${i}"><td class="ix">${i+1}</td>${["typ","waga","dl","sz","wys"].map(f=>`<td><input data-pnf="${f}" value="${esc(f==="waga"?nwWaga(n):n[f])}"${f==="typ"?' list="dlTyp" style="min-width:140px"':' class="num-in" style="min-width:60px"'}></td>`).join("")}</tr>`).join("")}</tbody></table></div>`:`<div class="note">Nie znaleziono liczby palet/kartonów – nośniki zostaną bez zmian.</div>`}</div>
+    ${R.nw.length?`<div class="tw"><table><thead><tr><th>#</th><th>Typ</th><th>Waga (kg)</th><th>Dł.</th><th>Szer.</th><th>Wys.</th></tr></thead><tbody>${R.nw.map((n,i)=>`<tr data-pn="${i}"><td class="ix">${i+1}</td>${["typ","waga","dl","sz","wys"].map(f=>`<td${f==="typ"?' class="typ"':""}>${f==="typ"?`<button type="button" class="pmini" data-pmini tabindex="-1" title="Wybierz typ nośnika">${palletSvg(n.typ,n.dl,n.sz,n.wys,"mini")}</button>`:""}<input data-pnf="${f}" value="${esc(f==="waga"?nwWaga(n):n[f])}"${f==="typ"?' data-typ role="combobox" aria-expanded="false" aria-controls="ppick" autocomplete="off" style="min-width:140px"':' class="num-in" style="min-width:60px"'}></td>`).join("")}</tr>`).join("")}</tbody></table></div>`:`<div class="note">Nie znaleziono liczby palet/kartonów – nośniki zostaną bez zmian.</div>`}</div>
     ${R.notes.length?`<ul class="pnotes">${R.notes.map(n=>`<li>${esc(n)}</li>`).join("")}</ul>`:""}`;
 }
 function openPaste(target){
@@ -905,5 +905,4 @@ function reconcileShips(card){
 document.addEventListener("focusout",()=>setTimeout(()=>{ if(pendingUI && !editingNow() && !$("#modal").classList.contains("on")) refreshUI(); },150));
 
 // ---------- init ----------
-$("#dlTyp").innerHTML=Object.keys(SEED.types).map(t=>`<option value="${esc(t)}"></option>`).join("");
 $("#dlUn").innerHTML=SEED.adr.map(a=>`<option value="${esc(a.un)}">${esc(a.nazwa)}</option>`).join("");
