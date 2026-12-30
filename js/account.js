@@ -88,7 +88,8 @@ async function migrate(J){
   modal("Przenoszę dane…",`<p id="mgT">Zaczynam…</p><p class="note">Nie zamykaj karty.</p>`,[],true); const say=t=>{ const e=$("#mgT"); if(e) e.textContent=t; }; let done=0, skipped=0;
   try{
     if(!await flush()) throw new Error("unavailable");
-    const map={}; for(const x of J.senders){ const {upd,by,...r}=x; r.k=r.k||uid(); const sk=normSkrot(r.skrot), cur=S.senders.find(y=>sk&&normSkrot(y.skrot)===sk); if(cur){ map[r.k]=cur.k; if((parseInt(r.last,10)||0)>(parseInt(cur.last,10)||0)) cur.last=String(r.last); } else { map[r.k]=r.k; S.senders.push({...r,last:String(r.last||0)}); } }
+    const map={}; for(const x of J.senders){ const {upd,by,...r}=x; r.k=r.k||uid(); const sk=normSkrot(r.skrot), cur=S.senders.find(y=>sk&&normSkrot(y.skrot)===sk); delete r.last; if(cur) map[r.k]=cur.k; else { map[r.k]=r.k; S.senders.push(r); } }
+    for(const s of [...J.ships,...(J.archive||[]).flatMap(b=>b.ships||[])]) if(s.fixedNr){ const x=S.senders.find(y=>y.k===map[s.senderK]); if(x) raiseNum(x,s.nrwz); }   // counters per month from the numbers really used
     const codes=new Set(), kids=new Set(); for(const x of J.book||[]){ const {upd,by,...r}=x; r.k=r.k||uid(); codes.add(r.kod); kids.add(String(r.id)); if(!S.book.some(y=>y.k===r.k||(r.kod&&y.kod===r.kod))) S.book.push(r); }
     (J.usedKody||[]).forEach(v=>{ if(!codes.has(v)) S.bookDel.push({k:"u"+v.replace(/[^A-Za-z0-9]/g,""),kod:v,nazwa:""}); }); (J.usedKids||[]).forEach(v=>{ if(!kids.has(String(v))) S.bookDel.push({k:"i"+v,id:String(v),nazwa:""}); });
     if(J.defaults&&canon(S.defaults)===canon(emptyDefaults())) S.defaults={...emptyDefaults(),...J.defaults,tt:{...emptyDefaults().tt,...(J.defaults.tt||{})}};

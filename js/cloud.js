@@ -50,7 +50,8 @@ function startData(){
   if(me.role==="admin") on(col("users"),"users",sn=>{ USERS=sn.docs.map(d=>({uid:d.id,...d.data()})); if(curTab==="admin") refreshUI(); });
 }
 let unArch=null;
-function watchArchive(){ if(unArch) unArch(); unArch=FB.onSnapshot(FB.query(col("batches"),FB.orderBy("date","desc"),FB.limit(archiveLimit)),sn=>{ archiveMore=sn.size>=archiveLimit; S.archive=sn.docs.map(d=>({k:d.id,...d.data()})).filter(b=>(b.items||[]).length); loaded.archive=true; stats(); if(curTab==="archive") refreshUI(); },e=>console.error(e)); }
+function watchArchive(){ if(unArch) unArch(); unArch=FB.onSnapshot(FB.query(col("batches"),FB.orderBy("date","desc"),FB.limit(archiveLimit)),sn=>{ archiveMore=sn.size>=archiveLimit; S.archive=sn.docs.map(d=>({k:d.id,...d.data()})).filter(b=>(b.items||[]).length);
+  archMax={}; for(const b of S.archive) for(const i of b.items){ const p=/^WZ\/+([A-Z0-9]+)\/+(\d+)\/+(\d{2})\/+(\d{4})/.exec(i.nrwz||""); if(p){ const c=p[1]+"m"+p[4]+p[3]; archMax[c]=Math.max(archMax[c]||0,+p[2]); } } refreshNumbersDom(); loaded.archive=true; stats(); if(curTab==="archive") refreshUI(); },e=>console.error(e)); }
 function stopData(){ unsub.forEach(f=>f()); unsub=[]; if(unArch){ unArch(); unArch=null; } clearTimeout(flushT); loaded={}; [srv,srvS,srvB,gone].forEach(m=>m.clear()); srvD=null; S={defaults:emptyDefaults(),ships:[],senders:[],book:[],bookDel:[],archive:[]}; }
 
 function adopt(k,x,collapsed){
@@ -108,8 +109,9 @@ async function saveSmall(){
   const mark={by:me.name,at:FB.serverTimestamp()};
   if(loaded.senders){
     for(const s of S.senders){ const o=srvS.get(s.k), now=clone(s); if(!o){ srvS.set(s.k,now); try{ await FB.setDoc(ref("senders",s.k),{...now,...mark}); }catch(e){ srvS.delete(s.k); throw e; } continue; }
-      const ch={}; for(const f of Object.keys(now)) if(canon(now[f])!==canon(o[f])) ch[f]=now[f];       // only changed fields – "last" may be moving meanwhile
-      if(Object.keys(ch).length){ await FB.updateDoc(ref("senders",s.k),{...ch,...mark}); srvS.set(s.k,{...srvS.get(s.k),...ch}); } }
+      const ch={}, own={}; for(const f of Object.keys(now)) if(canon(now[f])!==canon(o[f])){ own[f]=now[f];       // only changed fields – counters may be moving meanwhile
+        if(f==="nums") for(const m in now.nums){ if(now.nums[m]!==(o.nums||{})[m]) ch["nums."+m]=now.nums[m]; } else ch[f]=now[f]; }
+      if(Object.keys(ch).length){ await FB.updateDoc(ref("senders",s.k),{...ch,...mark}); { const c=srvS.get(s.k)||{}; srvS.set(s.k,{...c,...own,...(own.nums?{nums:{...(c.nums||{}),...own.nums}}:{})}); } } }
     for(const k of [...srvS.keys()]) if(!S.senders.some(x=>x.k===k)){ await FB.deleteDoc(ref("senders",k)); srvS.delete(k); }
   }
   if(loaded.book){ const sh={}; for(const [list,del] of [[S.book,false],[S.bookDel,true]]) for(const e of list){ const {del:_,...r}=e, j=canon(del?{...r,del:true}:r); if(srvB.get(e.k)!==j&&(del||(e.nazwa||"").trim())) (sh[shardOf(e.k)]=sh[shardOf(e.k)]||{})[e.k]=j; }
@@ -152,11 +154,11 @@ async function exportOrders(list){
         const bs=await tx.get(ref("batches",bid)), items=bs.exists()?bs.data().items:[], done=[], w=[], last={}, taken=new Set(); let skip=0;
         for(let i=0;i<part.length;i++){ const prev=os[i].exists()?os[i].data():null, d=ds[i]; if(!prev||prev.status!=="open"){ skip++; continue; }
           const x=sn[d.senderK], sk=x&&normSkrot(x.skrot); const ids=[];
-          if(!d.fixedNr&&sk){ let n=last[x.k]??(parseInt(x.last,10)||0), id; do{ n++; d.nrwz=wzFor(sk,n,d.dataWyst); id=typeKey("wz",d.nrwz); }while(taken.has(id)||(await tx.get(ref("issued",id))).exists());
-            taken.add(id); ids.push(id); last[x.k]=n; d.fixedNr=true; d.p3fixed={}; for(const f in PARTY_COLS) d.p3fixed[f]=x[f]||""; }
+          if(!d.fixedNr&&sk){ const c=x.k+" "+monthKey(d.dataWyst); let n=last[c]??lastNum(x,monthKey(d.dataWyst)), id; do{ n++; d.nrwz=wzFor(sk,n,d.dataWyst); id=typeKey("wz",d.nrwz); }while(taken.has(id)||(await tx.get(ref("issued",id))).exists());
+            taken.add(id); ids.push(id); last[c]=n; d.fixedNr=true; d.p3fixed={}; for(const f in PARTY_COLS) d.p3fixed[f]=x[f]||""; }
           items.push(summary(part[i].k,d,sk)); w.push([part[i].k,prev,d,ids]); done.push({k:part[i].k,d,rev:prev.rev+1}); }
         for(const [k,prev,d,ids] of w){ putOrder(tx,k,prev,d,"export",{status:"archived",batch:bid}); putIssued(tx,k,ids); }
-        for(const k in last) tx.update(ref("senders",k),{last:String(last[k]),by:me.name,at:FB.serverTimestamp()});
+        const upd={}; for(const c in last){ const [k,m]=c.split(" "); (upd[k]=upd[k]||{})["nums."+m]=last[c]; } for(const k in upd) tx.update(ref("senders",k),{...upd[k],by:me.name,at:FB.serverTimestamp()});
         if(done.length) tx.set(ref("batches",bid),{name,date,by:me.name,uid:me.uid,items});
         return {done,skip}; });
       skipped+=r.skip; for(const o of r.done){ out.push(fill({k:o.k},o.d)); leave(o.k,o.rev); }

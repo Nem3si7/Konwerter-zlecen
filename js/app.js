@@ -62,16 +62,21 @@ function wzFor(skrot,n,dateIso){
   const d=(dateIso&&/^\d{4}-\d{2}/.test(dateIso))?dateIso:iso(new Date());
   return `WZ/${skrot}/${pad(n,5)}/${d.slice(5,7)}/${d.slice(0,4)}`;
 }
+// Every client counts from 1 in each month: x.nums = {m202612: 13, …}. The month is the one of "Data wystawienia".
+const monthKey=dateIso=>{ const d=(dateIso&&/^\d{4}-\d{2}/.test(dateIso))?dateIso:iso(new Date()); return "m"+d.slice(0,4)+d.slice(5,7); };
+const monthText=m=>m.slice(5,7)+"/"+m.slice(1,5);
+let archMax={};                                          // highest number per client and month found in the archive (js/cloud.js)
+const lastNum=(x,m)=>{ const v=(x.nums||{})[m]; return v!=null?(parseInt(v,10)||0):(archMax[normSkrot(x.skrot)+m]||0); };
+function raiseNum(x,nrwz){ const p=/^WZ\/+[A-Z0-9]+\/+(\d+)\/+(\d{2})\/+(\d{4})/.exec(nrwz||""); if(!p) return; const m="m"+p[3]+p[2]; if(+p[1]>lastNum(x,m)) x.nums={...(x.nums||{}),[m]:+p[1]}; }
 let numberFirst=null; // Set of shipment keys numbered first (partial export)
 function computeNumbers(){
   const ctr={};
-  for(const x of S.senders) ctr[x.k]=parseInt(x.last,10)||0;
   const order=numberFirst? [...S.ships.filter(s=>numberFirst.has(s.k)),...S.ships.filter(s=>!numberFirst.has(s.k))] : S.ships;
   for(const s of order){
     if(s.fixedNr) continue;
     const x=senderBy(s.senderK);
     if(!x||!normSkrot(x.skrot)){ s.nrwz=""; s._n=null; continue; }
-    ctr[x.k]++; s._n=ctr[x.k]; s.nrwz=wzFor(normSkrot(x.skrot),ctr[x.k],s.dataWyst);
+    const c=x.k+monthKey(s.dataWyst); ctr[c]=(ctr[c]??lastNum(x,monthKey(s.dataWyst)))+1; s._n=ctr[c]; s.nrwz=wzFor(normSkrot(x.skrot),ctr[c],s.dataWyst);
   }
 }
 function refreshNumbersDom(){
@@ -210,7 +215,7 @@ function stats(){
 function senderCard(x){
   const sk=normSkrot(x.skrot);
   const dup = sk && S.senders.filter(y=>normSkrot(y.skrot)===sk).length>1;
-  const next = sk? wzFor(sk,(parseInt(x.last,10)||0)+1,iso(new Date())) : "";
+  const next = sk? wzFor(sk,lastNum(x,monthKey())+1) : "";
   const used = S.ships.filter(s=>s.senderK===x.k).length;
   return `<div class="scard" data-sk="${x.k}">
     <div class="top">
@@ -220,7 +225,7 @@ function senderCard(x){
       ${used?`<span class="chip">${used} w bieżących przesyłkach</span>`:''}
       <button class="btn sm del" data-act="delSender">Usuń</button>
     </div>
-    <div class="grid">${SENDER_FIELDS.map(([f,l,c])=>`<div class="f ${c}"><label>${l}</label><input data-sf="${f}" value="${esc(x[f])}"${f==="kraj"?' list="dlKraj"':''}${f==="last"?' class="num-in" inputmode="numeric"':''}></div>`).join("")}</div>
+    <div class="grid">${SENDER_FIELDS.map(([f,l,c])=>`<div class="f ${c}"><label>${f==="last"?l+" w "+monthText(monthKey()):l}</label><input data-sf="${f}" value="${esc(f==="last"?lastNum(x,monthKey()):x[f])}"${f==="kraj"?' list="dlKraj"':''}${f==="last"?' class="num-in" inputmode="numeric"':''}></div>`).join("")}</div>
   </div>`;
 }
 function renderSenders(){
@@ -231,7 +236,7 @@ function renderSenders(){
 }
 $("#sFilter").addEventListener("input",renderSenders);
 $("#bAddSender").onclick=()=>{
-  const x={k:uid(),skrot:"",...emptyParty(),last:"0",kodAuto:true}; x.kod=newKod("NAD"); x.id=newKid(); S.senders.push(x); $("#sFilter").value=""; renderSenders(); save();
+  const x={k:uid(),skrot:"",...emptyParty(),kodAuto:true}; x.kod=newKod("NAD"); x.id=newKid(); S.senders.push(x); $("#sFilter").value=""; renderSenders(); save();
   const el=document.querySelector(`[data-sk="${x.k}"]`); el.scrollIntoView({behavior:"smooth",block:"center"}); el.querySelector('[data-sf="skrot"]').focus();
 };
 $("#sList").addEventListener("input",e=>{
@@ -240,14 +245,14 @@ $("#sList").addEventListener("input",e=>{
   if(f==="skrot"){ const pos=t.selectionStart; t.value=normSkrot(t.value); x.skrot=t.value; try{t.setSelectionRange(pos,pos);}catch(_){}
     if(x.kodAuto && x.skrot.length>=3){ x.kod=""; x.kod=newKod(x.skrot); const ki=card.querySelector('[data-sf="kod"]'); if(ki) ki.value=x.kod; } }
   else if(f==="kod"){ x.kod=t.value; x.kodAuto=false; }
-  else if(f==="last"){ x.last=t.value.replace(/\D/g,""); if(t.value!==x.last) t.value=x.last; }
+  else if(f==="last"){ const v=t.value.replace(/\D/g,"").slice(0,5); if(t.value!==v) t.value=v; x.nums={...(x.nums||{}),[monthKey()]:+v||0}; }
   else x[f]=t.value;
   if(f==="nazwa") card.querySelector("[data-snm]").textContent=x.nazwa||"(bez nazwy)";
   if(f==="skrot"||f==="last"){
     // refresh "next" labels and duplicate markers on all cards
     document.querySelectorAll("#sList [data-sk]").forEach(c=>{ const y=senderBy(c.dataset.sk); const sk=normSkrot(y.skrot); const dup=sk&&S.senders.filter(z=>normSkrot(z.skrot)===sk).length>1;
       c.querySelector('[data-sf="skrot"]').classList.toggle("bad",!sk||dup);
-      c.querySelector("[data-snext]").innerHTML=(dup?'<span class="chip warn">skrót się powtarza</span> ':'')+(sk?`Następny WZ: <b>${esc(wzFor(sk,(parseInt(y.last,10)||0)+1,iso(new Date())))}</b>`:'<span class="chip warn">nadaj skrót</span>'); });
+      c.querySelector("[data-snext]").innerHTML=(dup?'<span class="chip warn">skrót się powtarza</span> ':'')+(sk?`Następny WZ: <b>${esc(wzFor(sk,lastNum(y,monthKey())+1))}</b>`:'<span class="chip warn">nadaj skrót</span>'); });
   }
   save();
 });
@@ -358,7 +363,7 @@ $("#list").addEventListener("click",e=>{
     case "history": openHistory(s.k); return;
     case "toggle": s.collapsed=!s.collapsed; rerenderShip(s.k); break;
     case "delShip": confirmBox("Usunąć przesyłkę?",`<p>${esc(s.nrwz||"Przesyłka "+(i+1))} – ${s.nw.length} noś.</p><p class="note">Zniknie u wszystkich. Można ją przywrócić w zakładce Archiwum → Usunięte.</p>`,"Usuń",()=>{ deleteOrders([s]); }); return;
-    case "dupShip": { const c=JSON.parse(JSON.stringify(s)); c.k=uid(); c.c=Date.now(); c.cb=userName; c.by=""; delete c._import; delete c.p3fixed; c.fixedNr=false; c.collapsed=false; c.id=takeId(); c.nw.forEach(n=>{ n.k=uid(); }); c.adr.forEach(a=>a.k=uid());
+    case "dupShip": { const c=JSON.parse(JSON.stringify(s)); c.k=uid(); c.c=Date.now(); c.cb=userName; c.by=""; c.dataWyst=iso(new Date()); delete c._import; delete c.p3fixed; c.fixedNr=false; c.collapsed=false; c.id=takeId(); c.nw.forEach(n=>{ n.k=uid(); }); c.adr.forEach(a=>a.k=uid());
       S.ships.push(c); c.nw.forEach(n=>freshNumbers(n)); render(); focusShip(c.k); toast("Utworzono kopię – z nowym numerem WZ i nowymi numerami nośników"); break; }
     case "nwAdd": { const last=s.nw[s.nw.length-1]; const n=newNw(); if(last){ n.typ=last.typ; n.dl=last.dl; n.sz=last.sz; n.wys=last.wys; } s.nw.push(n); rerenderShip(s.k); focusRow(s.k,n.k,"typ"); break; }
     case "nwAddN": askNumber("Ile takich samych nośników dodać?","Skopiowany zostanie ostatni nośnik (typ, wagi, wymiary) – z nowymi, losowymi numerami.",4,(cnt)=>{ const last=s.nw[s.nw.length-1]||emptyNw(); for(let j=0;j<cnt;j++){ const n=freshNumbers({...last,k:uid()}); s.nw.push(n);} rerenderShip(s.k); save(); }); return;
@@ -857,9 +862,9 @@ function addSendersFrom(ships){
   for(const s of ships){
     let k=matchSender(s.p3fixed,S.senders,s.nrwz);
     const m=/^WZ\/+([A-Z0-9]+)\/+(\d+)\//.exec(s.nrwz);
-    if(!k && (s.p3fixed.nazwa||s.p3fixed.kod)){ const x={k:uid(),skrot:m?normSkrot(m[1]):"",...s.p3fixed,last:m?String(+m[2]):"0"}; delete x._uw; S.senders.push(x); k=x.k; }
+    if(!k && (s.p3fixed.nazwa||s.p3fixed.kod)){ const x={k:uid(),skrot:m?normSkrot(m[1]):"",...s.p3fixed}; delete x._uw; S.senders.push(x); k=x.k; }
     s.senderK=k;
-    if(k && m){ const x=senderBy(k); if((+m[2])>(parseInt(x.last,10)||0)) x.last=String(+m[2]); }
+    if(k) raiseNum(senderBy(k),s.nrwz);
   }
 }
 

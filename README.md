@@ -28,12 +28,12 @@ Te wartości nie są hasłem i mogą być publiczne. Danych pilnują konta i reg
 
 ### 6. Pierwsze wejście
 1. **Od razu** otwórz stronę i załóż konto administratora. Do tego momentu mógłby to zrobić każdy, kto zna adres; potem już nikt.
-2. **Administracja → Przenieś dane…** – wskaż `edytor-wz-dane.json` ze wspólnego dysku. Wcześniej wszyscy powinni zamknąć starą wersję.
+2. **Administracja → Przenieś dane…** – wskaż `edytor-wz-dane.json` ze wspólnego dysku. Wcześniej wszyscy powinni zamknąć starą wersję. **Nie wgrywaj tego pliku na GitHub** – repozytorium jest publiczne, a w pliku są adresy i telefony odbiorców.
 3. **Administracja → Dodaj użytkownika** – aplikacja poda jednorazowe hasło do przekazania. Przy pierwszym logowaniu każdy ustawia własne.
 
 ## Jak to działa
 - **Historia.** Każdy zapis zlecenia tworzy niezmienny wpis z pełną treścią, autorem i czasem. Baza odrzuca zmianę bez takiego wpisu, a wpisów nie może zmienić ani skasować nawet administrator.
-- **Numery WZ** nadaje baza w chwili eksportu. Do tego czasu numer przy przesyłce jest przewidywany.
+- **Numery WZ** nadaje baza w chwili eksportu. Do tego czasu numer przy przesyłce jest przewidywany. Każdy klient ma osobny licznik na każdy miesiąc, od 00001; miesiąc i rok pochodzą z daty wystawienia.
 - **Usunięte** zlecenia trafiają do Archiwum → Usunięte i można je przywrócić.
 - **Nowe hasło** od administratora tworzy nowe konto wewnętrzne pod tym samym loginem, a stare blokuje. W Firebase widać wtedy dwa wpisy – to normalne.
 
