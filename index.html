@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Edytor przesyłek WZ</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="locked">
+<div id="auth"></div>
+<div id="app">
+<header>
+  <h1>Edytor przesyłek WZ</h1>
+  <nav class="tabs">
+    <button class="tab on" data-tab="ships">Przesyłki<span class="cnt" id="cS">0</span></button>
+    <button class="tab" data-tab="senders">Nadawcy<span class="cnt" id="cN">0</span></button>
+    <button class="tab" data-tab="recipients">Odbiorcy<span class="cnt" id="cR">0</span></button>
+    <button class="tab" data-tab="archive">Archiwum<span class="cnt" id="cA">0</span></button>
+    <button class="tab" data-tab="history">Historia</button>
+    <button class="tab" data-tab="admin" data-admin hidden>Administracja</button>
+  </nav>
+  <div class="stats">
+    <span>Nośniki: <b id="stN">0</b></span>
+    <span>Waga: <b id="stW">0</b> kg</span>
+  </div>
+  <div class="sp"></div>
+  <span class="syncchip" id="bSync"></span>
+  <button class="btn ghost" id="bImport" title="Wczytaj istniejący plik .xls / .xlsx, żeby go edytować lub dopisać">Wczytaj plik…</button>
+  <input type="file" id="fImport" accept=".xls,.xlsx" hidden>
+  <button class="btn ghost" id="bClear" data-admin hidden>Wyczyść</button>
+  <button class="btn pri big" id="bExport">Eksportuj do Excela (.xls)</button>
+  <button class="btn ghost" id="bMe" title="Twoje konto, zmiana hasła, wylogowanie"></button>
+</header>
+
+<main>
+<section class="view on" id="vShips">
+  <details class="panel" id="defaults">
+    <summary>Ustawienia domyślne <span class="hint">– wspólne dla wszystkich; wpisywane do każdej nowej przesyłki</span></summary>
+    <div class="pbody">
+      <div class="grid" style="margin-bottom:12px">
+        <div class="f"><label>Sposób dostawy</label><input data-d="sposob" list="dlSposob"></div>
+        <div class="f"><label>Priorytet wysyłki</label><input data-d="priorytet" list="dlPrio"></div>
+        <div class="f"><label>Data realizacji / od</label><select data-d="dataMode"><option value="today">dziś</option><option value="tomorrow">jutro</option><option value="none">puste</option></select></div>
+        <div class="f"><label>Data do</label><select data-d="dataDoMode"><option value="plus1">data od + 1 dzień</option><option value="same">taka sama jak od</option><option value="none">puste</option></select></div>
+      </div>
+      <div class="two">
+        <div class="party">
+          <div class="sec"><h3>Poz. 1 i 4 – zleceniodawca / płatnik</h3></div>
+          <div class="grid" id="ttGrid"></div>
+        </div>
+        <div class="note" style="align-self:center">
+          Każda przesyłka w eksporcie to wiersze: <b>1</b> – zleceniodawca, <b>2</b> – odbiorca, <b>3</b> – nadawca, <b>4</b> – płatnik, <b>5</b> – nośniki (jeden wiersz na paletę/karton), <b>6</b> – towary ADR (opcjonalnie). Układ i 50 kolumn są takie same jak w pliku źródłowym.<br><br>
+          Numer WZ tworzy się sam ze skrótu nadawcy i jego kolejnego numeru (zakładka <b>Nadawcy</b>). Numery nośników i numery dodatkowe są losowane według wzoru z pliku.<br><br>
+          Wszystko zapisuje się automatycznie w bazie i jest widoczne dla wszystkich zalogowanych osób.<br><br>
+          Odbiorcy wpisani w poz. 2 są zapamiętywani i podpowiadają się przy kolejnych przesyłkach.<br>
+          <button class="btn sm" id="bClearBook" style="margin-top:6px">Wyczyść zapamiętanych odbiorców (<span id="cBook">0</span>)</button>
+        </div>
+      </div>
+    </div>
+  </details>
+  <div class="note" style="margin:0 2px 10px"><span class="legend"><i></i> pole do uzupełnienia</span></div>
+  <div id="list"></div>
+  <div class="addbar" id="addbar"><button class="btn pri" id="bAdd">+ Nowa przesyłka</button><button class="btn" id="bPaste" title="Wklej treść maila ze zleceniem – dane zostaną rozpoznane">+ Z maila…</button></div>
+</section>
+
+<section class="view" id="vArchive">
+  <div class="stool">
+    <input id="aFilter" placeholder="Szukaj w archiwum (nr WZ, odbiorca, miasto, nr zamówienia, nadawca)…" style="max-width:460px">
+    <span class="note">Po wygenerowaniu pliku Excel przesyłki trafiają tu automatycznie, pogrupowane według pliku. Możesz pobrać plik ponownie albo przywrócić przesyłki do poprawki.</span>
+    <button class="btn" id="bTrash">Usunięte</button>
+  </div>
+  <div id="aList"></div>
+</section>
+
+<section class="view" id="vRecipients">
+  <div class="stool">
+    <button class="btn pri" id="bAddRecipient">+ Dodaj odbiorcę</button>
+    <input id="rFilter" placeholder="Szukaj odbiorcy (nazwa, miasto, ulica, kod)…">
+    <span class="note">Wszyscy odbiorcy wpisani w poz. 2 trafiają tu automatycznie i podpowiadają się w nowych przesyłkach. Kod kontrahenta i Kontrahent_id są nadawane automatycznie.</span>
+  </div>
+  <div id="rList"></div>
+</section>
+
+<section class="view" id="vSenders">
+  <div class="stool">
+    <button class="btn pri" id="bAddSender">+ Dodaj nadawcę</button>
+    <input id="sFilter" placeholder="Szukaj nadawcy (nazwa, skrót, miasto)…">
+    <span class="note">Skrót (zwykle 3 litery) trafia do numeru WZ: <span class="wzbox">WZ/<b>SKR</b>/00001/MM/RRRR</span>. „Ostatni nr WZ” to numer ostatniego wysłanego dokumentu – następny będzie o 1 większy.</span>
+  </div>
+  <div id="sList"></div>
+</section>
+
+<section class="view" id="vHistory">
+  <div class="stool"><button class="btn" id="bHistRefresh">Odśwież</button><span class="note">Ostatnie zmiany we wszystkich zleceniach. Pełną historię jednego zlecenia otwiera „Szczegóły” albo przycisk „Historia” przy przesyłce.</span></div>
+  <div id="hList"></div>
+</section>
+
+<section class="view" id="vAdmin">
+  <div class="stool"><button class="btn pri" id="bAddUser">+ Dodaj użytkownika</button><span class="note">Każda osoba ma własny login i hasło. Wszyscy widzą i edytują te same zlecenia, a historia zapisuje, kto co zmienił.</span></div>
+  <div id="uList"></div>
+  <div class="scard" style="margin-top:18px"><b>Dane ze starej wersji (wspólny dysk)</b><p class="note">Wskaż plik <b>edytor-wz-dane.json</b> – przesyłki, archiwum, nadawcy, odbiorcy, ustawienia i numeracja trafią do bazy.</p><button class="btn" id="bMigrate">Przenieś dane…</button><input type="file" id="fMigrate" accept=".json" hidden></div>
+</section>
+</main>
+
+</div>
+<div class="toast" id="toast"></div>
+<div class="modal" id="modal"><div class="box"><h2 id="mTitle"></h2><div id="mBody"></div><div class="row" id="mRow"></div></div></div>
+
+<datalist id="dlSposob"><option>TMS</option><option>OW</option><option>OWB</option><option>INNA SPEDYCJA</option></datalist>
+<datalist id="dlPrio"><option>Normalny</option><option>Wysoki</option><option>Pilny</option></datalist>
+<datalist id="dlKraj"><option>PL</option><option>CZ</option><option>DE</option><option>SK</option><option>LT</option></datalist>
+<datalist id="dlTyp"></datalist>
+<datalist id="dlKontr"></datalist>
+<datalist id="dlUn"></datalist>
+
+<script src="config.js"></script>
+<script src="vendor/firebase.js"></script>
+<script src="vendor/xlsx.full.min.js"></script>
+<script src="js/app.js"></script>
+<script src="js/cloud.js"></script>
+<script src="js/history.js"></script>
+<script src="js/account.js"></script>
+</body>
+</html>

@@ -1,0 +1,89 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function docPath(c, id) { return /databases/$(database)/documents/$(c)/$(id); }
+    function me() { return get(docPath('users', request.auth.uid)).data; }
+    // Signed in AND has an active account created by an administrator.
+    function active() { return request.auth != null && me().active == true; }
+    function admin() { return request.auth != null && me().active == true && me().role == 'admin'; }
+    // First run only: whoever sets the app up becomes the administrator. Possible once.
+    function settingUp() {
+      return request.auth != null
+        && !exists(docPath('meta', 'setup'))
+        && getAfter(docPath('meta', 'setup')).data.uid == request.auth.uid;
+    }
+
+    match /meta/setup {
+      allow get: if true;
+      allow create: if settingUp()
+        && getAfter(docPath('users', request.auth.uid)).data.role == 'admin';
+    }
+    // Login name -> which internal account is current. Needed before signing in; cannot be listed.
+    match /logins/{login} {
+      allow get: if true;
+      allow create, update: if admin();
+      allow create: if settingUp();
+    }
+    match /users/{uid} {
+      allow get: if request.auth != null && request.auth.uid == uid;
+      allow read: if active();
+      allow create: if admin();
+      allow create: if settingUp() && uid == request.auth.uid
+        && request.resource.data.role == 'admin' && request.resource.data.active == true;
+      // An administrator cannot lock or demote themselves, so one always remains.
+      allow update: if admin() && uid != request.auth.uid;
+      allow update: if request.auth != null && uid == request.auth.uid && resource.data.active == true
+        && request.resource.data.mustChange == false
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['mustChange']);
+    }
+
+    // Every version of an order needs a history entry with exactly the same content, author and time.
+    function historyMatches(k) {
+      let n = request.resource.data;
+      let h = getAfter(docPath('history', k + '_' + string(n.rev))).data;
+      return h.order == k && h.rev == n.rev && h.d == n.d && h.status == n.status
+        && h.uid == request.auth.uid && h.name == n.by && h.at == request.time;
+    }
+    function orderValid(k) {
+      let n = request.resource.data;
+      return n.uid == request.auth.uid && n.by == me().name && n.at == request.time
+        && n.status in ['open', 'archived', 'deleted'] && n.d is string
+        && k.matches('^[A-Za-z0-9_-]{1,60}$') && historyMatches(k);
+    }
+    match /orders/{k} {
+      allow read: if active();
+      allow create: if active() && request.resource.data.rev == 1
+        && request.resource.data.cbUid == request.auth.uid && orderValid(k);
+      allow update: if active() && request.resource.data.rev == resource.data.rev + 1
+        && request.resource.data.cb == resource.data.cb && request.resource.data.cbUid == resource.data.cbUid
+        && orderValid(k);
+      // Never deleted for good – "deleted" is a status that can be undone.
+    }
+    match /history/{id} {
+      allow read: if active();
+      // Written once, only together with the order version it describes; never changed or removed.
+      allow create: if active()
+        && id == request.resource.data.order + '_' + string(request.resource.data.rev)
+        && request.resource.data.uid == request.auth.uid && request.resource.data.name == me().name
+        && request.resource.data.at == request.time
+        && getAfter(docPath('orders', request.resource.data.order)).data.rev == request.resource.data.rev
+        && getAfter(docPath('orders', request.resource.data.order)).data.d == request.resource.data.d;
+    }
+    // Numbers that were used once can never be freed.
+    match /issued/{id} {
+      allow read, create: if active();
+    }
+    match /batches/{k} {
+      allow read, create, update: if active();
+    }
+    match /senders/{k} {
+      allow read, write: if active();
+    }
+    match /book/{k} {
+      allow read, create, update: if active();
+    }
+    match /settings/{k} {
+      allow read, create, update: if active();
+    }
+  }
+}
