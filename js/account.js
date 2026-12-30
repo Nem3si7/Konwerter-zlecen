@@ -97,7 +97,7 @@ async function migrate(J){
     for(const part of chunks(all,5)){ const r=await FB.runTransaction(db,async tx=>{ let n=0; const os=await Promise.all(part.map(p=>tx.get(ref("orders",p.s.k)))), w=[], bs={};
         for(const b of new Set(part.map(p=>p.b).filter(Boolean))) bs[b.k]=await tx.get(ref("batches",b.k));
         const items={}; for(const [i,p] of part.entries()){ if(os[i].exists()) continue; const d=core(fill({k:p.s.k},{...core(p.s),senderK:map[p.s.senderK]||null})); const ids=await reserve(tx,p.s.k,d,null,true); w.push([p,d,ids]); n++; }
-        const seen=new Set(); for(const [p,d,ids] of w){ putOrder(tx,p.s.k,null,d,"import",{c:p.s.c||Date.parse((p.b||{}).date)||Date.now(),cb:p.s.cb||(p.b||{}).by||me.name,...(p.b?{status:"archived",batch:p.b.k}:{})}); putIssued(tx,p.s.k,ids.filter(x=>!seen.has(x)&&seen.add(x)));
+        const seen=new Set(); for(const [p,d,ids] of w){ putOrder(tx,p.s.k,null,d,"import",{c:p.s.c||Date.parse((p.b||{}).date)||Date.now(),cb:p.s.cb||"autor nieznany",...(p.b?{status:"archived",batch:p.b.k}:{})}); putIssued(tx,p.s.k,ids.filter(x=>!seen.has(x)&&seen.add(x)));
           if(p.b){ const B=p.b.k; items[B]=items[B]||(bs[B].exists()?bs[B].data().items.slice():[]); const x=S.senders.find(y=>y.k===d.senderK); items[B].push(summary(p.s.k,d,x?normSkrot(x.skrot):"")); } }
         for(const b of new Set(part.map(p=>p.b).filter(Boolean))) if(items[b.k]) tx.set(ref("batches",b.k),{name:b.name,date:b.date,by:b.by||me.name,uid:me.uid,items:items[b.k]});
         return n; }); done+=r; skipped+=part.length-r; say(`Przesyłki: ${done+skipped} z ${all.length}`); }
